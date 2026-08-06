@@ -71,3 +71,35 @@ export const getNoteById = asyncHandler(async(
     return res.status(200)
               .json(createSuccessResponse(note,"Note retrieved successfully"));
 })
+
+
+export const updateNote = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.headers["x-user-id"] as string;
+
+    if (!userId) {
+        return res
+            .status(401)
+            .json(createErrorResponse("Unauthorized"));
+    }
+
+    const { noteId } = req.params;
+
+    if (Array.isArray(noteId)) {
+        return res
+            .status(400)
+            .json(createErrorResponse("Invalid note id"));
+    }
+
+    const note = await noteService.updateNote(
+        noteId,
+        userId,
+        req.body
+    );
+
+    return res.status(200).json(
+        createSuccessResponse(
+            note,
+            "Note updated successfully"
+        )
+    );
+});

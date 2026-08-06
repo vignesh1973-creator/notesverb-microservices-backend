@@ -1,5 +1,5 @@
 import {createServiceError, sanitizeInput} from '@notes/shared/utils';
-import { CreateNoteRequest,Note } from '@notes/shared/types';
+import { CreateNoteRequest,Note,UpdateNoteRequest } from '@notes/shared/types';
 import prisma from './database.js';
 import { TagsServiceClient } from './tagsServiceClient.js';
 
@@ -131,6 +131,55 @@ export class NotesService {
     }
 
 
+    async updateNote(noteId:string,userId:string,noteData:UpdateNoteRequest):Promise<Note>{
+
+        const existingNote = await prisma.note.findFirst({
+            where:{
+                id:noteId,
+                userId,
+                isDeleted:false
+            }
+        });
+
+        if(!existingNote){
+            throw createServiceError("Note not found",404)
+        }
+
+        const sanTitle = noteData.title ? sanitizeInput(noteData.title) : undefined;
+       
+        const sanContent = noteData.content ? sanitizeInput(noteData.content): undefined;
+
+
+        const note = await prisma.note.update({
+            where:{
+                id: noteId
+            },
+            data:{
+                title:sanTitle,
+                content:sanContent
+                
+            }
+        })
+
+
+        if(noteData.tagIds){
+            if(noteData.tagIds.length > 0){
+                await this.tagsServiceClient.validateTags(
+                    noteData.tagIds,
+                    userId
+                );
+            }
+
+            await this.replaceTags(
+                note.id,
+                noteData.tagIds
+            )
+        }
+
+        return this.getNoteById(note.id,userId);
+    }
+
+
 
 private async addTagsToNote(noteId: string,tagIds:string[]):Promise<void>{
     const noteTagData = tagIds.map((tagId)=>({
@@ -144,6 +193,19 @@ private async addTagsToNote(noteId: string,tagIds:string[]):Promise<void>{
     });
 }
 
+private async replaceTags(
+    noteId:string,
+    tagIds: string[]
+):Promise<void>{
+    await prisma.noteTag.deleteMany({
+        where:{
+            noteId
+        }
+    });
+    if(tagIds.length > 0){
+        await this.addTagsToNote(noteId,tagIds);
+    }
+}
 
 async getNotesByTag(
     userId:string,
