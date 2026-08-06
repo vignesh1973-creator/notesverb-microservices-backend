@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "workspaces": [
+    "services/*",
+    "api-gateway",
+    "shared"
+    
+  ],
+  "devDependencies": {
+    "typescript": "^5.9.2"
+  }
+}
